@@ -56,7 +56,8 @@
 
     <TargetRuntimeID Condition="'$(TargetOS)' == 'windows' AND '$(TargetPlatform)' != 'windows-arm64'">win-x64</TargetRuntimeID>
     <TargetRuntimeID Condition="'$(TargetPlatform)' == 'windows-arm64'">win-arm64</TargetRuntimeID>
-    <TargetRuntimeID Condition="'$(TargetOS)' == 'linux'">linux-x64</TargetRuntimeID>
+    <TargetRuntimeID Condition="'$(TargetOS)' == 'linux' AND '$(TargetPlatform)' != 'linux-arm64'">linux-x64</TargetRuntimeID>
+    <TargetRuntimeID Condition="'$(TargetPlatform)' == 'linux-arm64'">linux-arm64</TargetRuntimeID>
     <TargetRuntimeID Condition="'$(TargetOS)' == 'mac'">osx-$(TargetArchitecture)</TargetRuntimeID>
 
     <!-- on windows separate debug binaries of LibTorch are available-->
@@ -93,9 +94,9 @@
   <PropertyGroup>
     <!-- turned on/off manually in separate CI jobs -->
     <SkipCuda Condition="'$(TargetOS)' == 'mac'">true</SkipCuda>
-    <!-- CUDA is not available for Windows ARM64 -->
-    <SkipCuda Condition="'$(TargetPlatform)' == 'windows-arm64'">true</SkipCuda>
-    <SkipCuda Condition="'$(TargetOS)' != 'mac' AND '$(TargetPlatform)' != 'windows-arm64'">false</SkipCuda>
+    <!-- CUDA is not available for Windows ARM64; Linux ARM64 is CPU-only for now -->
+    <SkipCuda Condition="'$(TargetPlatform)' == 'windows-arm64' OR '$(TargetPlatform)' == 'linux-arm64'">true</SkipCuda>
+    <SkipCuda Condition="'$(TargetOS)' != 'mac' AND '$(TargetPlatform)' != 'windows-arm64' AND '$(TargetPlatform)' != 'linux-arm64'">false</SkipCuda>
     <SkipTests>false</SkipTests>
 
     <!-- By default only TorchSharp and no libtorch-cpu or libtorch-cuda packages are built.  The CI file controls these via 'BuildLibTorchPackages' -->
@@ -142,9 +143,15 @@
     <LibTorchArchiveCoreName Condition="'$(TargetOS)' == 'windows'">libtorch-win-shared-with-deps$(LibTorchDebug)</LibTorchArchiveCoreName>
     <LibTorchArchiveCoreName Condition="'$(TargetPlatform)' == 'windows-arm64'">libtorch-win-arm64-shared-with-deps$(LibTorchDebug)</LibTorchArchiveCoreName>
     <LibTorchArchiveCoreName Condition="'$(TargetOS)' == 'linux'">libtorch-shared-with-deps</LibTorchArchiveCoreName>
+    <!-- PyTorch does not publish a libtorch zip for Linux aarch64. Instead we take the libtorch binaries, headers and
+         CMake config from the official CPU wheel (torch/lib, torch/include, torch/share/cmake), see src/Redist/libtorch-cpu. -->
+    <LibTorchArchiveCoreName Condition="'$(TargetPlatform)' == 'linux-arm64'">torch</LibTorchArchiveCoreName>
+    <LibTorchArchiveSource Condition="'$(TargetPlatform)' == 'linux-arm64'">wheel</LibTorchArchiveSource>
+    <LibTorchWheelTag Condition="'$(TargetPlatform)' == 'linux-arm64'">cp312-cp312-manylinux_2_28_aarch64</LibTorchWheelTag>
     <LibTorchArchiveCoreName Condition="'$(TargetOS)' == 'mac'">libtorch-macos-x86_64</LibTorchArchiveCoreName>
     <LibTorchArchiveCoreName Condition="'$(TargetPlatform)' == 'mac-arm64'">libtorch-macos-arm64</LibTorchArchiveCoreName>
     <LibTorchCpuArchiveBase>$(LibTorchArchiveCoreName)-$(LibTorchVersion)$(LibTorchCpuArchiveNameSuffix)</LibTorchCpuArchiveBase>
+    <LibTorchCpuArchiveBase Condition="'$(LibTorchArchiveSource)' == 'wheel'">$(LibTorchCpuArchiveBase)-$(LibTorchWheelTag)</LibTorchCpuArchiveBase>
     <LibTorchCudaArchiveBase>$(LibTorchArchiveCoreName)-$(LibTorchVersion)$(LibTorchCudaArchiveNameSuffix)</LibTorchCudaArchiveBase>
     <LibTorchCpuLocalBase>$(LibTorchArchiveCoreName)-$(LibTorchVersion)$(LibTorchCpuLocalNameSuffix)</LibTorchCpuLocalBase>
     <LibTorchCudaLocalBase>$(LibTorchArchiveCoreName)-$(LibTorchVersion)$(LibTorchCudaLocalNameSuffix)</LibTorchCudaLocalBase>

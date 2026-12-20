@@ -94,6 +94,20 @@
     <NativeAssemblyReference Include="gomp-98b21ff3" ExtraExtension=".1" />
   </ItemGroup>
 
+  <!-- Linux ARM64 CPU libtorch binary list (sourced from the torch wheel) used for examples and testing -->
+  <ItemGroup Condition="'$(NativeTargetArchitecture)' == 'arm64' and $([MSBuild]::IsOSPlatform('linux')) and '$(TestUsesLibTorch)' == 'true'  and '$(SkipNative)' != 'true' ">
+    <NativeAssemblyReference Include="arm_compute" />
+    <NativeAssemblyReference Include="arm_compute_graph" />
+    <NativeAssemblyReference Include="c10" />
+    <NativeAssemblyReference Include="shm" />
+    <NativeAssemblyReference Include="torch" />
+    <NativeAssemblyReference Include="torch_cpu" />
+    <NativeAssemblyReference Include="torch_global_deps" />
+    <NativeAssemblyReference Include="gfortran" ExtraExtension=".5" />
+    <NativeAssemblyReference Include="gomp" ExtraExtension=".1" />
+    <NativeAssemblyReference Include="openblas-24fd393f" ExtraExtension=".0" />
+  </ItemGroup>
+
   <Target Name="CopyNativeAssemblies"
           BeforeTargets="PrepareForRun"
 					Condition="'$(SkipTests)' != 'true'">
