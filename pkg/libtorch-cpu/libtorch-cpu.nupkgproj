@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+     <ProjectReference Include="../libtorch-cpu-linux-arm64/libtorch-cpu-linux-arm64.nupkgproj" />
      <ProjectReference Include="../libtorch-cpu-linux-x64/libtorch-cpu-linux-x64.nupkgproj" />
      <ProjectReference Include="../libtorch-cpu-osx-arm64/libtorch-cpu-osx-arm64.nupkgproj" />
      <ProjectReference Include="../libtorch-cpu-win-arm64/libtorch-cpu-win-arm64.nupkgproj" />

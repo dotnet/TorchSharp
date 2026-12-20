@@ -15,6 +15,11 @@
     <ArchiveUrl Condition="'$(ArchiveSource)' == 'conda'">
       https://conda.anaconda.org/pytorch/$(CondaArchivePlatformName)/$(ArchiveBaseName)$(ArchiveExtension)
     </ArchiveUrl>
+    <!-- Linux ARM64: no libtorch zip is published, so use the official CPU wheel (a zip file) from the PyTorch index.
+         For example https://download.pytorch.org/whl/cpu/torch-2.10.0%2Bcpu-cp312-cp312-manylinux_2_28_aarch64.whl
+         The libtorch binaries are independent of the Python ABI tag; only torch/lib, torch/include and torch/share are used. -->
+    <ArchiveExtension Condition="'$(ArchiveSource)' == 'wheel'">.whl</ArchiveExtension>
+    <ArchiveUrl Condition="'$(ArchiveSource)' == 'wheel'">https://download.pytorch.org/whl/cpu/$(ArchiveBaseName)$(ArchiveExtension)</ArchiveUrl>
     <DownloadedArchiveFolder>$(MassiveDownloadRoot)$(MSBuildProjectName)\</DownloadedArchiveFolder>
     <DownloadedArchiveFileName>$(ArchiveBaseName)$(ArchiveExtension)</DownloadedArchiveFileName>
     <DownloadedArchive>$(DownloadedArchiveFolder)$(DownloadedArchiveFileName)</DownloadedArchive>
@@ -58,7 +63,7 @@
     <File Include="libtorch\lib\libtorch_global_deps.dylib" />
     <File Include="libtorch\lib\libtorch_python.dylib" />
   </ItemGroup>
-  <ItemGroup Condition="'$(TargetOS)' == 'linux'">
+  <ItemGroup Condition="'$(TargetOS)' == 'linux' and '$(NativeTargetArchitecture)' != 'arm64'">
     <File Include= "libtorch\lib\libaoti_custom_ops.so" />
     <File Include="libtorch\lib\libbackend_with_compiler.so"/>
     <File Include="libtorch\lib\libc10.so"/>
@@ -71,6 +76,22 @@
     <File Include="libtorch\lib\libtorch_global_deps.so"/>
     <File Include="libtorch\lib\libtorch_python.so"/>
     <File Include= "libtorch\lib\libtorch_cpu.so" />
+  </ItemGroup>
+  <!-- Linux ARM64 binaries come from the torch wheel (torch/ is moved to libtorch/ after extraction, see below).
+       This is the transitive NEEDED closure of libtorch.so/libtorch_cpu.so (readelf -d), all with RUNPATH $ORIGIN:
+       OpenBLAS (+ gfortran runtime) and Arm Compute Library are used instead of MKL, and GNU OpenMP is bundled unhashed.
+       Test/Python-only libraries (libtorch_python, libtorchbind_test, libjitbackend_test, ...) are intentionally omitted. -->
+  <ItemGroup Condition="'$(TargetOS)' == 'linux' and '$(NativeTargetArchitecture)' == 'arm64'">
+    <File Include="libtorch\lib\libarm_compute.so" />
+    <File Include="libtorch\lib\libarm_compute_graph.so" />
+    <File Include="libtorch\lib\libc10.so" />
+    <File Include="libtorch\lib\libgfortran.so.5" />
+    <File Include="libtorch\lib\libgomp.so.1" />
+    <File Include="libtorch\lib\libopenblas-24fd393f.so.0" />
+    <File Include="libtorch\lib\libshm.so" />
+    <File Include="libtorch\lib\libtorch.so" />
+    <File Include="libtorch\lib\libtorch_cpu.so" />
+    <File Include="libtorch\lib\libtorch_global_deps.so" />
   </ItemGroup>
 
   <Target Name="DownloadArchive" Inputs="..\..\..\LICENSE" Outputs="$(DownloadedArchive);$(DownloadedLicenseFile)">
@@ -106,7 +127,7 @@
     <RemoveDir Directories="$(ExtractDirectory)" />
     <MakeDir Directories="$(ExtractDirectory)" />
     <Message Importance="High" Text="Unzip $(DownloadedArchive) --> $(ExtractDirectory)" />
-    <Unzip Condition="'$(ArchiveExtension)' == '.zip'" SourceFiles="$(DownloadedArchive)" DestinationFolder="$(ExtractDirectory)" OverwriteReadOnlyFiles="true" />
+    <Unzip Condition="'$(ArchiveExtension)' == '.zip' OR '$(ArchiveExtension)' == '.whl'" SourceFiles="$(DownloadedArchive)" DestinationFolder="$(ExtractDirectory)" OverwriteReadOnlyFiles="true" />
     <Exec Condition="'$(ArchiveExtension)' == '.tar.gz'"
           WorkingDirectory="$(ExtractDirectory)"
           Command="tar -xzmf &quot;$([MSBuild]::MakeRelative('$(ExtractDirectory)', '$(DownloadedArchive)'))&quot;" />
@@ -123,6 +144,11 @@
     <Exec Condition="'$(ArchiveSource)' == 'conda'"
           WorkingDirectory="$(ExtractDirectory)"
           Command="mv lib/python3.10/site-packages/torch libtorch" />
+
+    <!-- A wheel has torch/{lib,include,share} at its root; rename to libtorch/ to match the libtorch zip layout -->
+    <Exec Condition="'$(ArchiveSource)' == 'wheel'"
+          WorkingDirectory="$(ExtractDirectory)"
+          Command="mv torch libtorch" />
   </Target>
 
     <!-- Hack vast files into separate pieces so we can place them in separate nuget packages. -->
