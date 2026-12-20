@@ -13,6 +13,13 @@ Generator THSGenerator_manual_seed(const int64_t seed)
 {
     auto gen = at::globalContext().defaultGenerator(at::DeviceType::CPU);
     gen.set_current_seed(seed);
+    // Like Python's torch.manual_seed, also seed the Apple Metal (MPS) default generator when it is
+    // available. Otherwise random operations on MPS tensors are not reproducible.
+    if (at::hasMPS()) {
+        auto mps_gen = at::globalContext().defaultGenerator(at::Device(at::DeviceType::MPS));
+        std::lock_guard<std::mutex> lock(mps_gen.mutex());
+        mps_gen.set_current_seed(seed);
+    }
     return new at::Generator(gen.getIntrusivePtr());
 }
 
