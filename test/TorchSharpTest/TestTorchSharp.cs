@@ -172,6 +172,30 @@ namespace TorchSharp
         }
 
         [Fact]
+        public void ManualSeedSeedsMPS()
+        {
+            // torch.manual_seed should make random operations on MPS tensors reproducible, as in PyTorch.
+            if (!torch.mps_is_available()) return;
+
+            lock (_lock) {
+                random.manual_seed(4711);
+                using var a = randn(new long[] { 64 }, device: torch.MPS);
+                using var da = nn.functional.dropout(ones(new long[] { 64 }, device: torch.MPS), 0.5, true);
+
+                random.manual_seed(4711);
+                using var b = randn(new long[] { 64 }, device: torch.MPS);
+                using var db = nn.functional.dropout(ones(new long[] { 64 }, device: torch.MPS), 0.5, true);
+
+                Assert.True(a.cpu().Equals(b.cpu()));
+                Assert.True(da.cpu().Equals(db.cpu()));
+
+                random.manual_seed(17);
+                using var c = randn(new long[] { 64 }, device: torch.MPS);
+                Assert.False(a.cpu().Equals(c.cpu()));
+            }
+        }
+
+        [Fact]
         public void ExplicitGenerators()
         {
             // This tests that the default generator can be disposed, but will keep on going.
