@@ -14,11 +14,29 @@ namespace TorchSharp
             get {
                 if (handle == IntPtr.Zero)
                     throw new InvalidOperationException("Scalar invalid -- empty handle.");
+                KeepAlive(this);
                 return handle;
             }
             private set { handle = value; }
         }
         private IntPtr handle;
+
+        // Most scalars are temporaries, created by the implicit conversions in calls such as 'x * 0.5'. Reading the
+        // handle is their last use, so the garbage collector could finalize them, and thereby free the native scalar,
+        // while the native function is still using it. Each thread therefore references the scalars whose handles it read
+        // last. No native function takes nearly as many, so a scalar outlives the call that its handle was read for.
+        private const int RecentCount = 16;
+        [ThreadStatic]
+        private static Scalar?[]? recent;
+        [ThreadStatic]
+        private static int recentIndex;
+
+        private static void KeepAlive(Scalar scalar)
+        {
+            var scalars = recent ??= new Scalar?[RecentCount];
+            scalars[recentIndex] = scalar;
+            recentIndex = (recentIndex + 1) % RecentCount;
+        }
 
         internal Scalar(IntPtr handle)
         {
