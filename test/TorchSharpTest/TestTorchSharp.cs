@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using Tensorboard;
 using Xunit;
@@ -684,6 +685,34 @@ namespace TorchSharp
             scales.Dispose();
             zeroPoints.Dispose();
             floatTensor.Dispose();
+        }
+
+        [Fact]
+        public void ScalarOutlivesTheNativeCall()
+        {
+            // Reading Scalar.Handle is the last use of a temporary Scalar. It must not be collected right after that,
+            // because the native function that the handle was read for may still be running.
+            using var values = torch.ones(4);
+            var scalar = AddTemporaryScalar(values);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Assert.True(scalar.IsAlive);
+
+            // Nor may it stay forever.
+            for (int i = 0; i < 100; i++) {
+                AddTemporaryScalar(values);
+            }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Assert.False(scalar.IsAlive);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference AddTemporaryScalar(torch.Tensor values)
+        {
+            var scalar = 0.5f.ToScalar();
+            values.add_(scalar);
+            return new WeakReference(scalar);
         }
     }
 }
