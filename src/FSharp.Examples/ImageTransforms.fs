@@ -10,7 +10,7 @@ open type TorchSharp.torchvision.transforms
 
 
 let run (argv : string[]) =
-    DefaultImager <- new Utils.ImagerSharp()
+    DefaultImager <- new SkiaImager()
 
     let filename : string = argv.[0]
     let img = read_image(filename)

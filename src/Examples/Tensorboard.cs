@@ -4,8 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using SkiaSharp;
 using static TorchSharp.torch;
 
@@ -103,11 +101,18 @@ namespace TorchSharp.Examples
 
             using var message = await client.GetAsync(url);
             using var stream = await message.Content.ReadAsStreamAsync();
-            using var animatedImage = Image.Load<Rgba32>(stream);
-            for (var i = 0; i < animatedImage.Frames.Count; i++) {
+            using var data = SKData.Create(stream);
+            using var codec = SKCodec.Create(data);
+            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            for (var i = 0; i < codec.FrameCount; i++) {
                 var pngFilename = Path.Combine(imagePath, $"frame_{i}.png");
-                using var pngImage = animatedImage.Frames.CloneFrame(i);
-                pngImage.SaveAsPng(pngFilename);
+                using var frame = new SKBitmap(info);
+                // The codec also decodes the earlier frames that this frame is drawn on.
+                var result = codec.GetPixels(info, frame.GetPixels(), new SKCodecOptions(i));
+                if (result != SKCodecResult.Success)
+                    throw new InvalidDataException($"Could not decode frame {i}: {result}");
+                using var file = File.Create(pngFilename);
+                frame.Encode(file, SKEncodedImageFormat.Png, 100);
             }
         }
     }
