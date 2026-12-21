@@ -154,6 +154,12 @@ namespace TorchSharp
                     ok = TryLoadNativeLibraryByName("torch_cuda", typeof(torch).Assembly, trace);
                     ok = TryLoadNativeLibraryByName("LibTorchSharp", typeof(torch).Assembly, trace);
                 } else {
+                    if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) {
+                        // libtorch_cpu.dylib refers to libomp.dylib by its Homebrew path, which exists only where
+                        // Homebrew's libomp is installed. The copy in the libtorch package has that path as its install
+                        // name, so once it is loaded, the reference resolves to it.
+                        TryLoadNativeLibraryByName("omp", typeof(torch).Assembly, trace);
+                    }
                     ok = TryLoadNativeLibraryByName("torch_cpu", typeof(torch).Assembly, trace);
                     ok = TryLoadNativeLibraryByName("LibTorchSharp", typeof(torch).Assembly, trace);
                 }
