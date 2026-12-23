@@ -94,6 +94,17 @@ namespace TorchSharp
 
         internal static bool TryLoadNativeLibraryByName(string name, Assembly assembly, StringBuilder trace)
         {
+            var directory = NativeLibraryLocation.LibTorchDirectory;
+            if (!string.IsNullOrEmpty(directory)) {
+                foreach (var fileName in NativeLibraryLocation.FileNames(name)) {
+                    var path = Path.Combine(directory, fileName);
+                    if (File.Exists(path)) {
+                        trace.AppendLine($"    Found native component {name} in NativeLibraryLocation.LibTorchDirectory");
+                        return TryLoadNativeLibraryFromFile(path, trace);
+                    }
+                }
+            }
+
             bool ok;
             try {
                 trace.AppendLine($"    Trying to load native component {name} relative to {assembly.Location}");
